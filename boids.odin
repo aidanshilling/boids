@@ -18,6 +18,7 @@ Boid :: struct {
 	size:     f32,
 	angle:    f32,
 	speed:    f32,
+	color:    rl.Color,
 }
 
 boid_draw :: proc(boid: Boid) {
@@ -33,9 +34,9 @@ boid_draw :: proc(boid: Boid) {
 	v3 = rotate_tri(v3, direction)
 
 	// Draw detection radius
-	rl.DrawCircleV(boid.position, boid.size * 4, rl.ColorAlpha(rl.RED, 0.2))
+	//	rl.DrawCircleV(boid.position, boid.size * 4, rl.ColorAlpha(rl.RED, 0.2))
 
-	rl.DrawTriangle(v1 + boid.position, v2 + boid.position, v3 + boid.position, rl.BLUE)
+	rl.DrawTriangle(v1 + boid.position, v2 + boid.position, v3 + boid.position, boid.color)
 }
 
 boid_rotate :: proc(boid: ^Boid, angle: f32) {
@@ -57,15 +58,28 @@ rotate_tri :: proc(p: rl.Vector2, dir: rl.Vector2) -> rl.Vector2 {
 }
 
 spawnBoids :: proc(num: i32) -> [dynamic]Boid {
+	colors: [9]rl.Color = {
+		rl.RED,
+		rl.BLUE,
+		rl.ORANGE,
+		rl.PINK,
+		rl.PURPLE,
+		rl.MAGENTA,
+		rl.MAROON,
+		rl.GREEN,
+		rl.DARKGREEN,
+	}
+
 	boids: [dynamic]Boid = {}
 
 	for i in 0 ..< num {
 		pos := rl.Vector2{rand.float32_range(0, SCREEN_WIDTH), rand.float32_range(0, SCREEN_WIDTH)}
-		size: f32 = 20.0
+		size: f32 = 5.0
 		angle := rand.float32_range(0, math.TAU)
-		speed: f32 = 20.0
+		speed: f32 = 200.0
+		color := colors[rand.int_range(0, len(colors))]
 
-		b := Boid{pos, size, angle, speed}
+		b := Boid{pos, size, angle, speed, color}
 		append(&boids, b)
 	}
 
@@ -108,12 +122,63 @@ coherence :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 	target.angle += math.clamp(diff, -TURN_SPEED * dt, TURN_SPEED * dt)
 }
 
+avoid :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
+	MIN_DISTANCE := target.size * 3
+	distance := 0.0
+	for boid in boids {
+		if rl.Vector2Distance(target.position, boid.position) < MIN_DISTANCE {
+			away_vector := target.position - boid.position
+			away_angle := math.atan2(away_vector.y, away_vector.x)
+
+			diff := away_angle - target.angle
+			for diff > math.PI {diff -= math.TAU}
+			for diff < -math.PI {diff += math.TAU}
+
+
+			TURN_SPEED :: 1.0
+			target.angle += math.clamp(diff, -TURN_SPEED * dt, TURN_SPEED * dt)
+		}
+	}
+}
+
+boid_avoid_walls :: proc(target: ^Boid, dt: f32) {
+	// if boid is within 40 pixels of a wall it should start turning
+	MIN_DISTANCE := target.size * 3
+	TURN_SPEED :: 3.0
+
+	target_angle := target.angle
+
+	if target.position.x < MIN_DISTANCE {
+		// turn right
+		target_angle = 0
+	}
+	if target.position.x > SCREEN_WIDTH - MIN_DISTANCE {
+		// turn left
+		target_angle = math.PI
+	}
+	if target.position.y < MIN_DISTANCE {
+		// turn down
+		target_angle = math.PI / 2
+	}
+	if target.position.y > SCREEN_HEIGHT - MIN_DISTANCE {
+		// turn up (yooooooo)
+		target_angle = -(math.PI / 2)
+	}
+
+	if target_angle != target.angle {
+		diff := target_angle - target.angle
+		for diff > math.PI {diff -= math.TAU}
+		for diff < -math.PI {diff += math.TAU}
+		target.angle += math.clamp(diff, -TURN_SPEED * dt, TURN_SPEED * dt)
+	}
+}
+
 
 main :: proc() {
 	rl.InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, WINDOW_NAME)
 	rl.SetTargetFPS(TICK_SPEED)
 
-	boids := spawnBoids(10)
+	boids := spawnBoids(1000)
 
 	for !rl.WindowShouldClose() {
 		dt := rl.GetFrameTime()
@@ -124,7 +189,9 @@ main :: proc() {
 		for i in 0 ..< len(boids) {
 			boid_draw(boids[i])
 			coherence(&boids[i], boids, dt)
+			avoid(&boids[i], boids, dt)
 			alignment(&boids[i], boids, dt)
+			boid_avoid_walls(&boids[i], dt)
 			boid_move(&boids[i], dt)
 		}
 
