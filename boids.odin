@@ -6,8 +6,8 @@ import "core:math/rand"
 import rl "vendor:raylib"
 
 // window constants
-SCREEN_WIDTH :: 640
-SCREEN_HEIGHT :: 640
+SCREEN_WIDTH :: 1920
+SCREEN_HEIGHT :: 1200
 WINDOW_NAME :: "boids"
 
 // Sets the number of ticks per second
@@ -16,6 +16,7 @@ TICK_SPEED :: 60
 Boid :: struct {
 	position: rl.Vector2,
 	size:     f32,
+	radius:   f32,
 	angle:    f32,
 	speed:    f32,
 	color:    rl.Color,
@@ -34,7 +35,7 @@ boid_draw :: proc(boid: Boid) {
 	v3 = rotate_tri(v3, direction)
 
 	// Draw detection radius
-	//	rl.DrawCircleV(boid.position, boid.size * 4, rl.ColorAlpha(rl.RED, 0.2))
+	//rl.DrawCircleV(boid.position, boid.size * 4, rl.ColorAlpha(rl.RED, 0.2))
 
 	rl.DrawTriangle(v1 + boid.position, v2 + boid.position, v3 + boid.position, boid.color)
 }
@@ -73,13 +74,16 @@ spawnBoids :: proc(num: i32) -> [dynamic]Boid {
 	boids: [dynamic]Boid = {}
 
 	for i in 0 ..< num {
-		pos := rl.Vector2{rand.float32_range(0, SCREEN_WIDTH), rand.float32_range(0, SCREEN_WIDTH)}
+		pos := rl.Vector2 {
+			rand.float32_range(0, SCREEN_WIDTH),
+			rand.float32_range(0, SCREEN_HEIGHT),
+		}
 		size: f32 = 5.0
 		angle := rand.float32_range(0, math.TAU)
 		speed: f32 = 200.0
 		color := colors[rand.int_range(0, len(colors))]
 
-		b := Boid{pos, size, angle, speed, color}
+		b := Boid{pos, size, size * 5, angle, speed, color}
 		append(&boids, b)
 	}
 
@@ -89,6 +93,7 @@ spawnBoids :: proc(num: i32) -> [dynamic]Boid {
 alignment :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 	sum := rl.Vector2{0, 0}
 	for boid in boids {
+		if rl.Vector2Distance(boid.position, target.position) > target.radius {continue}
 		sum.x += boid.angle != target.angle ? math.cos(boid.angle) : 0
 		sum.y += boid.angle != target.angle ? math.sin(boid.angle) : 0
 	}
@@ -106,10 +111,11 @@ alignment :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 coherence :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 	sum := rl.Vector2{0, 0}
 	for boid in boids {
+		if rl.Vector2Distance(boid.position, target.position) > target.radius {continue}
 		sum.x += boid.position != target.position ? boid.position.x : 0
 		sum.y += boid.position != target.position ? boid.position.y : 0
 	}
-	n := f32(len(boids)) - 1
+	n := f32(len(boids))
 	avg_pos := rl.Vector2{sum.x / n, sum.y / n}
 	direction := avg_pos - target.position
 	dir_angle := math.atan2(direction.y, direction.x)
@@ -123,9 +129,9 @@ coherence :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 }
 
 avoid :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
-	MIN_DISTANCE := target.size * 3
-	distance := 0.0
+	MIN_DISTANCE := target.size * 10
 	for boid in boids {
+		if rl.Vector2Distance(boid.position, target.position) > target.radius {continue}
 		if rl.Vector2Distance(target.position, boid.position) < MIN_DISTANCE {
 			away_vector := target.position - boid.position
 			away_angle := math.atan2(away_vector.y, away_vector.x)
@@ -143,8 +149,8 @@ avoid :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 
 boid_avoid_walls :: proc(target: ^Boid, dt: f32) {
 	// if boid is within 40 pixels of a wall it should start turning
-	MIN_DISTANCE := target.size * 3
-	TURN_SPEED :: 3.0
+	MIN_DISTANCE := target.size * 10
+	TURN_SPEED :: 10.0
 
 	target_angle := target.angle
 
