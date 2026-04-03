@@ -35,7 +35,7 @@ boid_draw :: proc(boid: Boid) {
 	v3 = rotate_tri(v3, direction)
 
 	// Draw detection radius
-	//rl.DrawCircleV(boid.position, boid.size * 4, rl.ColorAlpha(rl.RED, 0.2))
+	//rl.DrawCircleV(boid.position, boid.radius, rl.ColorAlpha(rl.RED, 0.1))
 
 	rl.DrawTriangle(v1 + boid.position, v2 + boid.position, v3 + boid.position, boid.color)
 }
@@ -83,7 +83,7 @@ spawnBoids :: proc(num: i32) -> [dynamic]Boid {
 		speed: f32 = 200.0
 		color := colors[rand.int_range(0, len(colors))]
 
-		b := Boid{pos, size, size * 5, angle, speed, color}
+		b := Boid{pos, size, size * 50, angle, speed, color}
 		append(&boids, b)
 	}
 
@@ -150,7 +150,7 @@ avoid :: proc(target: ^Boid, boids: [dynamic]Boid, dt: f32) {
 boid_avoid_walls :: proc(target: ^Boid, dt: f32) {
 	// if boid is within 40 pixels of a wall it should start turning
 	MIN_DISTANCE := target.size * 10
-	TURN_SPEED :: 10.0
+	TURN_SPEED :: 5.0
 
 	target_angle := target.angle
 
@@ -184,7 +184,7 @@ main :: proc() {
 	rl.InitWindow(SCREEN_WIDTH, SCREEN_HEIGHT, WINDOW_NAME)
 	rl.SetTargetFPS(TICK_SPEED)
 
-	boids := spawnBoids(1000)
+	boids := spawnBoids(200)
 
 	for !rl.WindowShouldClose() {
 		dt := rl.GetFrameTime()
@@ -194,11 +194,6 @@ main :: proc() {
 
 		for i in 0 ..< len(boids) {
 			boid_draw(boids[i])
-			coherence(&boids[i], boids, dt)
-			avoid(&boids[i], boids, dt)
-			alignment(&boids[i], boids, dt)
-			boid_avoid_walls(&boids[i], dt)
-			boid_move(&boids[i], dt)
 		}
 
 		// boid should have a direction vector
@@ -207,6 +202,15 @@ main :: proc() {
 		// boid_rotate(&b, -1.0 * dt)
 
 		rl.EndDrawing()
+
+		for i in 0 ..< len(boids) {
+			coherence(&boids[i], boids, dt)
+			avoid(&boids[i], boids, dt)
+			alignment(&boids[i], boids, dt)
+			boid_avoid_walls(&boids[i], dt)
+			boid_move(&boids[i], dt)
+
+		}
 
 	}
 }
